@@ -1,0 +1,6 @@
+{
+  "name": "Options Cross Scanner",
+  "description": "Real-time cross-exchange options spread scanner comparing Delta Exchange India and Bybit across BTC, ETH, and XAUT using public market data.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
