@@ -8,6 +8,7 @@ import {
 import { ContractDrawer } from './components/ContractDrawer.tsx';
 import { ScannerTable } from './components/ScannerTable.tsx';
 import { SettingsDrawer } from './components/SettingsDrawer.tsx';
+import { runLiveScan } from './lib/liveFetch.ts';
 import {
   DEFAULT_FEE_CONFIG,
   evaluateContract,
@@ -157,6 +158,10 @@ export default function App() {
   const [selectedOppId, setSelectedOppId] = useState<string | null>(null);
 
   const inFlightRef = useRef(false);
+  const directModeRef = useRef(
+    typeof window !== 'undefined' &&
+      window.location.hostname.endsWith('.github.io')
+  );
 
   // Persist user preferences to localStorage
   useEffect(() => {
@@ -194,13 +199,27 @@ export default function App() {
       inFlightRef.current = true;
       if (isManual) setRefreshing(true);
       try {
-        const res = await fetch('/api/scan?assets=BTC,ETH,XAUT', {
-          cache: 'no-store',
-        });
-        if (!res.ok) {
-          throw new Error(`Scanner API returned ${res.status}`);
+        let data: ScanResponse;
+        if (directModeRef.current) {
+          data = await runLiveScan(['BTC', 'ETH', 'XAUT']);
+        } else {
+          try {
+            const res = await fetch('/api/scan?assets=BTC,ETH,XAUT', {
+              cache: 'no-store',
+            });
+            const contentType = res.headers.get('content-type') ?? '';
+            if (!res.ok || !contentType.includes('application/json')) {
+              directModeRef.current = true;
+              data = await runLiveScan(['BTC', 'ETH', 'XAUT']);
+            } else {
+              data = (await res.json()) as ScanResponse;
+            }
+          } catch {
+            // Static hosts (e.g., GitHub Pages) have no /api/scan proxy
+            directModeRef.current = true;
+            data = await runLiveScan(['BTC', 'ETH', 'XAUT']);
+          }
         }
-        const data = (await res.json()) as ScanResponse;
         setScanData(data);
         setError(null);
       } catch (err) {
